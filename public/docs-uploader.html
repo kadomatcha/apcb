@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uploader | Kadokun API</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>tailwind.config = { darkMode: 'class' }</script>
+    <script>
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+
+    <link rel="icon" href="https://cdn.nekohime.site/file/bGZWJ5tA.jpg" type="image/jpeg">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #fff; overflow-x: hidden; transition: background-color 0.3s, color 0.3s; min-height: 100vh; display: flex; flex-direction: column; }
+        .bg-grid { position: fixed; inset: 0; z-index: -1; background-image: linear-gradient(#00000018 1px, transparent 1px), linear-gradient(90deg, #00000018 1px, transparent 1px); background-size: 35px 35px; mask-image: radial-gradient(circle at center, black 60%, transparent 95%); }
+        
+        .top-header { position: fixed; top: 0; left: 0; width: 100%; height: 75px; background: #fff; border-bottom: 2px solid #000; z-index: 40; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; transition: background-color 0.3s, border-color 0.3s; }
+        
+        .main-wrapper { margin-top: 75px; padding: 20px; flex: 1; display: flex; justify-content: center; align-items: center; }
+        
+        .upload-container { width: 100%; max-width: 600px; border: 2px solid #000; background: #fff; box-shadow: 6px 6px 0px #000; transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s; padding: 30px; }
+        
+        /* Drop Zone dengan dukungan Preview Gambar */
+        .drop-zone { border: 2px dashed #000; background: #f9fafb; padding: 40px 20px; text-align: center; cursor: pointer; transition: 0.2s; position: relative; overflow: hidden; min-height: 200px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .drop-zone:hover, .drop-zone.dragover { background: #e5e7eb; }
+        .drop-zone img.preview-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10px; background: #f9fafb50; backdrop-filter: blur(2px); z-index: 10; }
+        
+        .result-box { border: 2px solid #000; background: #f9fafb; padding: 15px; margin-top: 20px; display: none; align-items: center; justify-content: space-between; gap: 10px; word-break: break-all; }
+        
+        /* =========================================
+           DARK MODE OVERRIDES
+        ========================================= */
+        .dark { --bg-primary: #121212; --bg-secondary: #1e1e1e; --bg-tertiary: #2a2a2a; --text-primary: #f5f5f5; --border-color: #404040; --accent-bg: #e5e5e5; --accent-text: #000; }
+        .dark body { background: var(--bg-primary); color: var(--text-primary); }
+        .dark .bg-grid { opacity: 0.2; filter: invert(1); }
+        .dark .top-header, .dark .upload-container { background: var(--bg-primary) !important; border-color: var(--border-color) !important; }
+        .dark .border-black { border-color: var(--border-color) !important; }
+        .dark .upload-container { box-shadow: 6px 6px 0px var(--border-color) !important; }
+        
+        .dark .drop-zone { background: var(--bg-secondary); border-color: var(--border-color); }
+        .dark .drop-zone:hover, .dark .drop-zone.dragover { background: var(--bg-tertiary); }
+        .dark .drop-zone img.preview-img { background: #1e1e1e50; }
+        .dark .result-box { background: var(--bg-secondary); border-color: var(--border-color); }
+        
+        .dark button.bg-black { background: var(--accent-bg) !important; color: var(--accent-text) !important; border-color: var(--border-color) !important; }
+        .dark button.bg-black:hover { background: var(--bg-primary) !important; color: var(--text-primary) !important; }
+        .dark button.bg-white { background: var(--bg-secondary) !important; color: var(--text-primary) !important; border-color: var(--border-color) !important; }
+        .dark button.bg-white:hover { background: var(--accent-bg) !important; color: var(--accent-text) !important; }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    
+    <header class="top-header">
+        <a href="/" class="text-[10px] font-bold underline italic opacity-40 hover:opacity-100 uppercase tracking-widest transition">← Back Home</a>
+        <div class="flex flex-col items-center absolute left-1/2 -translate-x-1/2">
+            <h1 class="font-black text-lg tracking-widest uppercase">UPLOADER FILE</h1>
+        </div>
+        <button onclick="toggleTheme()" class="p-2 border-2 border-black rounded-full active:scale-95 transition-all dark:border-[#404040]" aria-label="Toggle Dark Mode">
+            <svg class="w-4 h-4 text-white hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg class="w-4 h-4 text-black block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+    </header>
+
+    <div class="main-wrapper">
+        <div class="upload-container">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-extrabold uppercase tracking-tighter italic">Upload File</h2>
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em] mt-2">Max 50MB • Images, Videos, Audio, Docs</p>
+            </div>
+
+            <div id="drop-zone" class="drop-zone" onclick="document.getElementById('file-input').click()">
+                <div id="drop-zone-content">
+                    <svg class="w-12 h-12 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <p class="font-bold text-sm uppercase tracking-tight">Klik untuk memilih file</p>
+                    <p class="text-[10px] font-bold opacity-40 uppercase tracking-widest mt-2">Atau seret file ke sini</p>
+                </div>
+                <input type="file" id="file-input" class="hidden" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.zip">
+            </div>
+
+            <div id="file-preview-name" class="hidden text-center mt-6">
+                <p class="text-[11px] font-bold uppercase tracking-widest opacity-50 mb-1">File Terpilih:</p>
+                <p id="file-name" class="font-bold text-sm truncate px-4"></p>
+            </div>
+
+            <button id="btn-upload" class="w-full mt-6 bg-black text-white py-4 font-black border-2 border-black uppercase tracking-widest text-[11px] hover:bg-white hover:text-black transition active:scale-95 disabled:opacity-50 disabled:pointer-events-none hidden" onclick="uploadFile()">
+                🚀 Mulai Upload
+            </button>
+
+            <div id="loading-info" class="hidden text-center mt-6">
+                <p class="text-xs font-bold uppercase tracking-widest animate-pulse">Mengunggah ke server...</p>
+            </div>
+
+            <div id="result-box" class="result-box">
+                <div class="flex-1 overflow-hidden">
+                    <p class="text-[9px] font-black opacity-40 uppercase tracking-widest mb-1">URL File Anda:</p>
+                    <a id="result-url" href="#" target="_blank" class="text-sm font-bold text-blue-600 hover:underline truncate block w-full">---</a>
+                </div>
+                <button onclick="copyUrl()" class="bg-white border-2 border-black p-2 hover:bg-black hover:text-white transition active:scale-95" title="Copy URL">
+                    <svg id="icon-copy" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        }
+
+        const dropZone = document.getElementById('drop-zone');
+        const dropZoneContent = document.getElementById('drop-zone-content');
+        const fileInput = document.getElementById('file-input');
+        const filePreviewName = document.getElementById('file-preview-name');
+        const fileNameEl = document.getElementById('file-name');
+        const btnUpload = document.getElementById('btn-upload');
+        const resultBox = document.getElementById('result-box');
+        const loadingInfo = document.getElementById('loading-info');
+
+        let selectedFile = null;
+
+        // --- Logika Drag & Drop ---
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) {
+                handleFileSelect(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            selectedFile = file;
+            fileNameEl.innerText = file.name;
+            filePreviewName.classList.remove('hidden');
+            btnUpload.classList.remove('hidden');
+            resultBox.style.display = 'none';
+
+            // Reset preview gambar lama
+            const oldPreview = dropZone.querySelector('img.preview-img');
+            if (oldPreview) oldPreview.remove();
+            dropZoneContent.classList.remove('opacity-0');
+
+            // Jika file adalah gambar, tampilkan previewnya
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    img.classList.add('preview-img');
+                    dropZone.appendChild(img);
+                    dropZoneContent.classList.add('opacity-0'); // Sembunyikan ikon upload
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // --- Logika Upload API ---
+        async function uploadFile() {
+            if (!selectedFile) return;
+
+            // UI Changes
+            btnUpload.classList.add('hidden');
+            loadingInfo.classList.remove('hidden');
+            resultBox.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 200) {
+                    const fileUrl = data.data.url;
+                    
+                    document.getElementById('result-url').innerText = fileUrl;
+                    document.getElementById('result-url').href = fileUrl;
+                    
+                    resultBox.style.display = 'flex';
+                } else {
+                    alert('Gagal upload: ' + (data.message || 'Server error'));
+                }
+            } catch (error) {
+                alert('Terjadi kesalahan jaringan: ' + error.message);
+            } finally {
+                loadingInfo.classList.add('hidden');
+                btnUpload.classList.remove('hidden');
+                btnUpload.innerText = "🚀 Upload File Lainnya";
+                
+                // Reset form setelah upload sukses
+                selectedFile = null;
+                fileNameEl.innerText = "";
+                filePreviewName.classList.add('hidden');
+                const oldPreview = dropZone.querySelector('img.preview-img');
+                if (oldPreview) oldPreview.remove();
+                dropZoneContent.classList.remove('opacity-0');
+            }
+        }
+
+        // --- Logika Copy ke Clipboard ---
+        function copyUrl() {
+            const urlText = document.getElementById('result-url').innerText;
+            navigator.clipboard.writeText(urlText);
+            
+            const iconCopy = document.getElementById('icon-copy');
+            const originalPath = iconCopy.innerHTML;
+            
+            iconCopy.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" class="text-green-500"/>`;
+            
+            setTimeout(() => {
+                iconCopy.innerHTML = originalPath;
+            }, 1500);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status | Kadokun API</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' }
+    </script>
+    <script>
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { transition: background-color 0.3s, color 0.3s; }
+        div, a, canvas { transition: background-color 0.3s, border-color 0.3s, color 0.3s; }
+
+        /* =========================================
+           DARK MODE OVERRIDES
+        ========================================= */
+        .dark {
+            --bg-primary: #121212;
+            --bg-secondary: #1e1e1e;
+            --text-primary: #f5f5f5;
+            --border-color: #404040;
+            --text-muted: #a3a3a3;
+        }
+
+        .dark body, .dark .bg-white { background-color: var(--bg-primary) !important; color: var(--text-primary) !important; }
+        .dark .bg-gray-50 { background-color: var(--bg-secondary) !important; }
+        .dark .border-black { border-color: var(--border-color) !important; }
+        .dark a { color: var(--text-muted); }
+        .dark a:hover { color: var(--text-primary); }
+        .dark .text-green-600 { color: #4ade80 !important; } /* Hijau yang lebih terang untuk dark mode */
+    </style>
+</head>
+<body class="bg-white p-10 font-['Plus_Jakarta_Sans'] relative">
+    
+    <button onclick="toggleTheme()" class="absolute top-10 right-10 z-50 p-2.5 bg-white border-2 border-black rounded-full shadow-[2px_2px_0px_#000] active:scale-95 transition-all dark:bg-[#1e1e1e] dark:border-[#404040] dark:shadow-[2px_2px_0px_#404040]" aria-label="Toggle Dark Mode">
+        <svg class="w-4 h-4 text-white hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        <svg class="w-4 h-4 text-black block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+    </button>
+
+    <div class="max-w-4xl mx-auto mt-4 md:mt-0">
+        <a href="/" class="text-[10px] font-black underline uppercase mb-10 inline-block tracking-widest hover:opacity-70">← Return Home</a>
+        <h1 class="text-3xl font-black uppercase mb-10 tracking-tighter">API Infrastructure Status</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10 text-center">
+            <div class="border-2 border-black p-6 bg-gray-50">
+                <p class="text-[9px] font-black opacity-40 uppercase mb-2">Service Status</p>
+                <p class="text-lg font-bold text-green-600">OPERATIONAL</p>
+            </div>
+            <div class="border-2 border-black p-6">
+                <p class="text-[9px] font-black opacity-40 uppercase mb-2">Uptime Rate</p>
+                <p class="text-lg font-bold">99.98%</p>
+            </div>
+            <div class="border-2 border-black p-6">
+                <p class="text-[9px] font-black opacity-40 uppercase mb-2">Average Ping</p>
+                <p id="v-lat" class="text-lg font-bold">0ms</p>
+            </div>
+        </div>
+        
+        <div class="border-2 border-black p-8 bg-white">
+            <canvas id="c"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // --- Fungsi Toggle Tema ---
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            if (document.documentElement.classList.contains('dark')) {
+                localStorage.setItem('theme', 'dark');
+            } else {
+                localStorage.setItem('theme', 'light');
+            }
+            renderChart(); // Gambar ulang chart saat tema berganti
+        }
+
+        let chartInstance = null;
+        let chartData = null; // Menyimpan cache data untuk re-render chart
+
+        // --- Fungsi Merender Chart.js Dinamis ---
+        function renderChart() {
+            if (!chartData) return; // Tunggu data API beres dulu
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const lineColor = isDark ? '#e5e5e5' : '#000';
+            const gridColor = isDark ? '#333333' : '#f0f0f0';
+            const tickColor = isDark ? '#f5f5f5' : '#666666';
+
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(document.getElementById('c'), {
+                type: 'line',
+                data: { 
+                    labels: chartData.history.map((_,i) => i), 
+                    datasets: [{ 
+                        label: 'Latency (ms)', 
+                        data: chartData.history, 
+                        borderColor: lineColor, 
+                        borderWidth: 2.5, 
+                        pointRadius: 0, 
+                        fill: false, 
+                        tension: 0.3 
+                    }] 
+                },
+                options: { 
+                    plugins: { legend: { display: false } }, 
+                    scales: { 
+                        y: { 
+                            beginAtZero: true, 
+                            grid: { color: gridColor },
+                            ticks: { color: tickColor, font: { weight: 'bold' } }
+                        }, 
+                        x: { display: false } 
+                    } 
+                }
+            });
+        }
+
+        // --- Fetch Data API ---
+        fetch('/api/stats')
+            .then(r => r.json())
+            .then(d => {
+                document.getElementById('v-lat').innerText = d.latency;
+                chartData = d; // Simpan data ke variabel global cache
+                renderChart(); // Render pertama kali saat halaman dimuat
+            })
+            .catch(e => console.error("Error fetching status:", e));
+    </script>
+</body>
+</html>
